@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARIA — AI Trading Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b0f;
+    --surface: #0e1318;
+    --border: #1a2332;
+    --accent: #00ff88;
+    --accent2: #0088ff;
+    --red: #ff4455;
+    --muted: #3a4a5c;
+    --text: #c8d8e8;
+    --text-dim: #5a7a8a;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+  /* Header */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 40px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo { font-family: var(--sans); font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+
+  .status-pill {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(0,255,136,0.08);
+    border: 1px solid rgba(0,255,136,0.2);
+    padding: 6px 14px; border-radius: 20px;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent);
+  }
+
+  .pulse {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  /* Stats row */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+
+  .stat-label {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 10px;
+  }
+
+  .stat-value {
+    font-family: var(--sans); font-size: 26px; font-weight: 800;
+    letter-spacing: -1px;
+  }
+
+  .stat-sub { font-size: 11px; color: var(--text-dim); margin-top: 6px; }
+
+  .positive { color: var(--accent); }
+  .negative { color: var(--red); }
+  .neutral { color: var(--accent2); }
+
+  /* Main grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 24px;
+  }
+
+  .panel-title {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 20px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .panel-title::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* Holdings */
+  .holding-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .holding-row:last-child { border-bottom: none; }
+
+  .holding-sym {
+    font-family: var(--sans); font-size: 18px; font-weight: 700;
+  }
+
+  .holding-details { text-align: right; }
+  .holding-usd { font-size: 16px; font-weight: 700; }
+  .holding-coins { font-size: 11px; color: var(--text-dim); margin-top: 3px; }
+
+  .price-badge {
+    font-size: 12px; padding: 3px 8px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+
+  /* Last decision */
+  .decision-block { margin-bottom: 16px; }
+
+  .decision-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .decision-sym { font-family: var(--sans); font-weight: 700; font-size: 14px; }
+
+  .action-tag {
+    font-size: 10px; letter-spacing: 1.5px; font-weight: 700;
+    padding: 3px 10px;
+  }
+
+  .action-BUY { background: rgba(0,255,136,0.12); color: var(--accent); border: 1px solid rgba(0,255,136,0.3); }
+  .action-SELL { background: rgba(255,68,85,0.12); color: var(--red); border: 1px solid rgba(255,68,85,0.3); }
+  .action-HOLD { background: rgba(0,136,255,0.1); color: var(--accent2); border: 1px solid rgba(0,136,255,0.2); }
+
+  .decision-reason {
+    font-size: 12px; color: var(--text-dim); line-height: 1.6;
+    padding: 10px 12px;
+    background: rgba(255,255,255,0.02);
+    border-left: 2px solid var(--muted);
+  }
+
+  /* Trade log */
+  .log-wrap { grid-column: 1 / -1; }
+
+  .trade-row {
+    display: grid;
+    grid-template-columns: 160px 60px 70px 120px 1fr;
+    gap: 16px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+
+  .trade-row:first-child { border-top: 1px solid var(--border); }
+
+  .trade-time { color: var(--text-dim); font-size: 11px; }
+  .trade-sym { font-weight: 700; font-family: var(--sans); }
+  .trade-usd { color: var(--text); }
+  .trade-reason { color: var(--text-dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* P&L chart */
+  .chart-area {
+    width: 100%; height: 120px;
+    margin-top: 8px;
+  }
+
+  /* Market summary */
+  .summary-box {
+    background: rgba(0,255,136,0.04);
+    border: 1px solid rgba(0,255,136,0.1);
+    padding: 14px 16px;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+    margin-bottom: 24px;
+  }
+
+  .summary-label {
+    font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px;
+  }
+
+  /* File upload */
+  .upload-area {
+    border: 1px dashed var(--muted);
+    padding: 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    margin-bottom: 24px;
+  }
+
+  .upload-area:hover { border-color: var(--accent); }
+  .upload-area input { display: none; }
+  .upload-text { font-size: 13px; color: var(--text-dim); }
+  .upload-text span { color: var(--accent); }
+
+  .empty-state {
+    text-align: center; padding: 60px 0;
+    color: var(--text-dim); font-size: 13px;
+  }
+
+  .empty-state .big { font-family: var(--sans); font-size: 48px; font-weight: 800; color: var(--muted); margin-bottom: 12px; }
+
+  .refresh-btn {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 8px 20px;
+    cursor: pointer;
+    margin-top: 16px;
+    text-transform: uppercase;
+    transition: background 0.2s;
+  }
+
+  .refresh-btn:hover { background: rgba(0,255,136,0.1); }
+
+  /* RSI bar */
+  .rsi-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .rsi-label { font-size: 11px; color: var(--text-dim); width: 30px; }
+  .rsi-track { flex: 1; height: 4px; background: var(--border); position: relative; }
+  .rsi-fill { height: 100%; transition: width 0.5s ease; }
+  .rsi-val { font-size: 11px; width: 36px; text-align: right; }
+
+  @media (max-width: 768px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .main-grid { grid-template-columns: 1fr; }
+    .trade-row { grid-template-columns: 1fr 1fr; }
+    .trade-reason { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="logo">AR<span>I</span>A</div>
+      <div style="font-size:11px; color:var(--text-dim); margin-top:4px; letter-spacing:1px;">AI CRYPTO TRADING AGENT</div>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:12px;">
+      <div class="status-pill" id="statusPill">
+        <div class="pulse"></div>
+        <span id="statusText">LOAD DATA</span>
+      </div>
+      <div style="font-size:11px; color:var(--text-dim);" id="lastUpdate">No data loaded</div>
+    </div>
+  </header>
+
+  <!-- File loader -->
+  <div class="upload-area" id="dropArea" onclick="document.getElementById('fileInput').click()">
+    <input type="file" id="fileInput" accept=".json">
+    <div class="upload-text">
+      Drop your <span>trades.json</span> here or click to load<br>
+      <span style="font-size:11px; opacity:0.6;">Generated by agent.py in the same folder</span>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Portfolio Value</div>
+      <div class="stat-value" id="totalValue">—</div>
+      <div class="stat-sub" id="startedAt">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">P&L</div>
+      <div class="stat-value" id="pnlVal">—</div>
+      <div class="stat-sub" id="pnlPct">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Trades</div>
+      <div class="stat-value neutral" id="tradeCount">—</div>
+      <div class="stat-sub" id="buySellCount">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Cash Available</div>
+      <div class="stat-value" id="cashVal">—</div>
+      <div class="stat-sub" id="cashPct">—</div>
+    </div>
+  </div>
+
+  <!-- Market summary -->
+  <div class="summary-box" id="summaryBox" style="display:none;">
+    <div class="summary-label">Agent Market Read</div>
+    <div id="summaryText">—</div>
+  </div>
+
+  <div id="mainContent" style="display:none;">
+    <div class="main-grid">
+      <!-- Holdings -->
+      <div class="panel">
+        <div class="panel-title">Holdings</div>
+        <div id="holdingsContainer">—</div>
+
+        <div style="margin-top:20px;">
+          <div class="panel-title">RSI Signals</div>
+          <div id="rsiContainer"></div>
+        </div>
+      </div>
+
+      <!-- Last Decision -->
+      <div class="panel">
+        <div class="panel-title">Last Agent Decision</div>
+        <div id="decisionsContainer">—</div>
+      </div>
+
+      <!-- P&L Chart -->
+      <div class="panel" style="grid-column: 1 / -1;">
+        <div class="panel-title">Portfolio Value Over Time</div>
+        <canvas class="chart-area" id="pnlChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Trade Log -->
+    <div class="panel">
+      <div class="panel-title">Trade Log</div>
+      <div id="tradeLog">—</div>
+    </div>
+  </div>
+
+  <div id="emptyState" class="empty-state">
+    <div class="big">ARIA</div>
+    <div>Start <code>agent.py</code> and load the generated <code>trades.json</code></div>
+    <div style="margin-top:8px; font-size:11px; opacity:0.5;">Dashboard refreshes when you re-load the file</div>
+  </div>
+</div>
+
+<script>
+let chartInstance = null;
+
+function formatUSD(n) {
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatTS(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
+         d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+function getRSIColor(rsi) {
+  if (rsi < 30) return '#00ff88';
+  if (rsi > 70) return '#ff4455';
+  return '#0088ff';
+}
+
+function renderDashboard(state) {
+  const trades = state.trades || [];
+  const latest = trades[trades.length - 1];
+
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('mainContent').style.display = 'block';
+  document.getElementById('summaryBox').style.display = 'block';
+
+  // Status
+  document.getElementById('statusText').textContent = 'LIVE DATA';
+  document.getElementById('lastUpdate').textContent = latest ? 'Last cycle: ' + formatTS(latest.timestamp) : '—';
+
+  // Stats
+  if (latest) {
+    const pnl = latest.portfolio.pnl_usd;
+    const pnlPct = latest.portfolio.pnl_pct;
+    const totalVal = latest.portfolio.total_value;
+    const cash = latest.portfolio.cash;
+    const cashPct = (cash / totalVal * 100).toFixed(1);
+
+    document.getElementById('totalValue').textContent = formatUSD(totalVal);
+    document.getElementById('startedAt').textContent = 'Started: ' + formatTS(state.started_at || trades[0]?.timestamp);
+
+    const pnlEl = document.getElementById('pnlVal');
+    pnlEl.textContent = (pnl >= 0 ? '+' : '') + formatUSD(pnl);
+    pnlEl.className = 'stat-value ' + (pnl >= 0 ? 'positive' : 'negative');
+
+    document.getElementById('pnlPct').textContent = (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '% vs start';
+    document.getElementById('cashVal').textContent = formatUSD(cash);
+    document.getElementById('cashPct').textContent = cashPct + '% of portfolio';
+
+    // Summary
+    document.getElementById('summaryText').textContent = latest.market_summary || '—';
+
+    // Holdings
+    const prices = latest.prices;
+    const holdings = latest.portfolio;
+    const btcVal = holdings.btc * prices.BTC.price;
+    const ethVal = holdings.eth * prices.ETH.price;
+
+    document.getElementById('holdingsContainer').innerHTML = `
+      <div class="holding-row">
+        <div>
+          <div class="holding-sym">BTC</div>
+          <div style="margin-top:6px;"><span class="price-badge">${formatUSD(prices.BTC.price)}</span></div>
+        </div>
+        <div class="holding-details">
+          <div class="holding-usd ${btcVal > 0 ? 'positive' : ''}">${formatUSD(btcVal)}</div>
+          <div class="holding-coins">${holdings.btc.toFixed(6)} BTC</div>
+          <div class="holding-coins" style="color:${prices.BTC.change_24h>=0?'var(--accent)':'var(--red)'}">
+            ${prices.BTC.change_24h >= 0 ? '▲' : '▼'} ${Math.abs(prices.BTC.change_24h).toFixed(2)}% 24h
+          </div>
+        </div>
+      </div>
+      <div class="holding-row">
+        <div>
+          <div class="holding-sym">ETH</div>
+          <div style="margin-top:6px;"><span class="price-badge">${formatUSD(prices.ETH.price)}</span></div>
+        </div>
+        <div class="holding-details">
+          <div class="holding-usd ${ethVal > 0 ? 'positive' : ''}">${formatUSD(ethVal)}</div>
+          <div class="holding-coins">${holdings.eth.toFixed(6)} ETH</div>
+          <div class="holding-coins" style="color:${prices.ETH.change_24h>=0?'var(--accent)':'var(--red)'}">
+            ${prices.ETH.change_24h >= 0 ? '▲' : '▼'} ${Math.abs(prices.ETH.change_24h).toFixed(2)}% 24h
+          </div>
+        </div>
+      </div>
+      <div class="holding-row">
+        <div class="holding-sym" style="font-size:14px; color:var(--text-dim);">CASH</div>
+        <div class="holding-details">
+          <div class="holding-usd">${formatUSD(cash)}</div>
+        </div>
+      </div>
+    `;
+
+    // RSI
+    const rsi = latest.rsi || {};
+    document.getElementById('rsiContainer').innerHTML = ['BTC', 'ETH'].map(sym => {
+      const val = rsi[sym] || 50;
+      const color = getRSIColor(val);
+      return `
+        <div class="rsi-row">
+          <div class="rsi-label">${sym}</div>
+          <div class="rsi-track">
+            <div class="rsi-fill" style="width:${val}%; background:${color};"></div>
+          </div>
+          <div class="rsi-val" style="color:${color}">${val.toFixed(0)}</div>
+        </div>
+      `;
+    }).join('');
+
+    // Last decisions
+    const dec = latest.decisions || {};
+    document.getElementById('decisionsContainer').innerHTML = ['BTC', 'ETH'].map(sym => {
+      const d = dec[sym] || {};
+      return `
+        <div class="decision-block">
+          <div class="decision-header">
+            <div class="decision-sym">${sym}</div>
+            <div class="action-tag action-${d.action || 'HOLD'}">${d.action || 'HOLD'}</div>
+          </div>
+          <div class="decision-reason">${d.reasoning || '—'}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Trade count
+  const allExecuted = trades.flatMap(t => t.executed || []);
+  const buys = allExecuted.filter(t => t.action === 'BUY').length;
+  const sells = allExecuted.filter(t => t.action === 'SELL').length;
+  document.getElementById('tradeCount').textContent = allExecuted.length;
+  document.getElementById('buySellCount').textContent = `${buys} buys / ${sells} sells`;
+
+  // Trade log (last 30 executed)
+  const recentTrades = [];
+  for (let i = trades.length - 1; i >= 0 && recentTrades.length < 30; i--) {
+    const t = trades[i];
+    if (t.executed && t.executed.length > 0) {
+      t.executed.forEach(ex => {
+        recentTrades.push({ ...ex, timestamp: t.timestamp, reasoning: t.decisions?.[ex.symbol]?.reasoning || '' });
+      });
+    }
+  }
+
+  if (recentTrades.length === 0) {
+    document.getElementById('tradeLog').innerHTML = '<div style="color:var(--text-dim); font-size:12px; padding:20px 0;">No trades executed yet — agent is in observation mode.</div>';
+  } else {
+    document.getElementById('tradeLog').innerHTML = recentTrades.map(t => `
+      <div class="trade-row">
+        <div class="trade-time">${formatTS(t.timestamp)}</div>
+        <div class="trade-sym">${t.symbol}</div>
+        <div><span class="action-tag action-${t.action}">${t.action}</span></div>
+        <div class="trade-usd">${formatUSD(t.amount_usd)}</div>
+        <div class="trade-reason">${t.reasoning}</div>
+      </div>
+    `).join('');
+  }
+
+  // P&L Chart
+  const labels = trades.map(t => formatTS(t.timestamp));
+  const values = trades.map(t => t.portfolio.total_value);
+
+  const ctx = document.getElementById('pnlChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+
+  const script = document.createElement('script');
+  script.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
+  script.onload = () => {
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          borderColor: values[values.length-1] >= 10000 ? '#00ff88' : '#ff4455',
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: true,
+          backgroundColor: (ctx) => {
+            const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 120);
+            g.addColorStop(0, values[values.length-1] >= 10000 ? 'rgba(0,255,136,0.15)' : 'rgba(255,68,85,0.15)');
+            g.addColorStop(1, 'transparent');
+            return g;
+          },
+          tension: 0.4,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: {
+          callbacks: { label: ctx => formatUSD(ctx.raw) },
+          backgroundColor: '#0e1318',
+          borderColor: '#1a2332',
+          borderWidth: 1,
+          titleColor: '#5a7a8a',
+          bodyColor: '#c8d8e8',
+        }},
+        scales: {
+          x: { display: false },
+          y: {
+            grid: { color: 'rgba(255,255,255,0.03)' },
+            ticks: { color: '#3a4a5c', font: { family: 'Space Mono', size: 10 }, callback: v => '$' + v.toLocaleString() }
+          }
+        }
+      }
+    });
+  };
+  document.head.appendChild(script);
+}
+
+// File input handler
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const state = JSON.parse(ev.target.result);
+      renderDashboard(state);
+    } catch (err) {
+      alert('Invalid trades.json file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+// Drag and drop
+const dropArea = document.getElementById('dropArea');
+dropArea.addEventListener('dragover', (e) => { e.preventDefault(); dropArea.style.borderColor = 'var(--accent)'; });
+dropArea.addEventListener('dragleave', () => { dropArea.style.borderColor = 'var(--muted)'; });
+dropArea.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropArea.style.borderColor = 'var(--muted)';
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const state = JSON.parse(ev.target.result);
+      renderDashboard(state);
+    } catch (err) {
+      alert('Invalid trades.json file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+</script>
+</body>
+</html>
